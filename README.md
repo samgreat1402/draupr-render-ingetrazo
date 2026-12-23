@@ -4,7 +4,11 @@
 
 ## Install
 
-Install **Draupr Render** from **Extensions ▸ Manage extensions…** in IngeTrazo, or copy `draupr_live.py` to `%APPDATA%\IngeTrazo\plugins\` on Windows. Restart IngeTrazo, then open **Extensions → Draupr Render…**.
+Install **Draupr Render** from **Extensions ▸ Manage extensions…** in IngeTrazo.
+
+From the GitHub release, download `draupr_render-1.0.zip`, extract the `draupr_render` folder into `%APPDATA%\IngeTrazo\plugins\`, and restart IngeTrazo. You can also copy `draupr_live.py` into that folder.
+
+After restart, open **Extensions → Draupr Render…**.
 
 ## Panel
 
