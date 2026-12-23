@@ -4,11 +4,17 @@
 
 ## Install
 
-Install **Draupr Render** from **Extensions ▸ Manage extensions…** in IngeTrazo.
+### Full installer (desktop renderer + all bundled assets + IngeTrazo plugin)
 
-From the GitHub release, download `draupr_render-1.0.zip`, extract the `draupr_render` folder into `%APPDATA%\IngeTrazo\plugins\`, and restart IngeTrazo. You can also copy `draupr_live.py` into that folder.
+1. Download `Draupr_Render-1.0-win64.zip` from the [v1.0 release](https://github.com/samgreat1402/draupr-render-ingetrazo/releases/tag/v1.0).
+2. Extract the whole ZIP folder.
+3. Run `Install Draupr Render.bat`.
 
-After restart, open **Extensions → Draupr Render…**.
+The installer puts the desktop app in `%LOCALAPPDATA%\Programs\DrauprRenderer`, adds all bundled shaders, AI presets, sample scenes, AI worker scripts, docs and licences, adds a Start Menu shortcut, and copies the IngeTrazo plugin to `%APPDATA%\IngeTrazo\plugins\draupr_live.py`. Restart IngeTrazo, open **Extensions → Draupr Render…**, then click **OPEN DRAUPR RENDER**.
+
+### IngeTrazo extension manager
+
+Install **Draupr Render** from **Extensions ▸ Manage extensions…** in IngeTrazo (after the catalog entry is approved). That installs the Material Studio panel. The desktop renderer comes from the full installer above.
 
 ## Panel
 
