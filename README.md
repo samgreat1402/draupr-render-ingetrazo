@@ -16,6 +16,16 @@ The installer puts the desktop app in `%LOCALAPPDATA%\Programs\DrauprRenderer`, 
 
 Install **Draupr Render** from **Extensions ▸ Manage extensions…** in IngeTrazo (after the catalog entry is approved). That installs the Material Studio panel. The desktop renderer comes from the full installer above.
 
+## Screenshots
+
+Material Studio panel in IngeTrazo:
+
+![Material Studio panel in IngeTrazo](screenshots/material-studio.webp)
+
+Draupr Render window with the environment panorama:
+
+![Draupr Render window](screenshots/render-window.webp)
+
 ## Panel
 
 - **Surface**: finish, base colour, opacity, and all render channels (roughness, metallic, transmission, IOR, emission, coat, sheen, translucency, and more).
