@@ -6,7 +6,7 @@
 
 ### Full installer (desktop renderer + all bundled assets + IngeTrazo plugin)
 
-1. Download `Draupr_Render-1.0-win64.zip` from the [v1.0 release](https://github.com/samgreat1402/draupr-render-ingetrazo/releases/tag/v1.0).
+1. Download `Draupr_Render-1.1-win64.zip` from the [v1.1 release](https://github.com/samgreat1402/draupr-render-ingetrazo/releases/tag/v1.1).
 2. Extract the whole ZIP folder.
 3. Run `Install Draupr Render.bat`.
 

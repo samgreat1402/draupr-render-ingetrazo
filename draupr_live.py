@@ -3794,7 +3794,6 @@ class MaterialStudio(QWidget):
                 if cached_maps:
                     self.draft["maps"] = cached_maps
         try:
-            from core.finish import clean
             from core.history import (CompoundCommand, RestampMaterialCommand,
                                       SetFaceColorCommand, SetFaceMaterialTagCommand,
                                       SetFaceOpacityCommand, SetFaceTextureCommand,
@@ -3826,7 +3825,8 @@ class MaterialStudio(QWidget):
                             texture["path"] = cut
                             opacity_map["texture"]["base"] = base
             placeholder = Material("Material", color=color, texture=texture, opacity=opacity,
-                                   finish=finish, render=render, maps=clean(maps))
+                                   finish=finish, render=render,
+                                   maps=material_maps.clean(maps))
             name = self._material_name_for(draft, placeholder)
             new_material = replace(placeholder, name=name)
             data = plugin_state(self.scene)
