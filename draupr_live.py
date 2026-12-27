@@ -51,6 +51,13 @@ C_AMBER_HOVER = (255, 170, 26)
 C_AMBER_BRIGHT = (255, 229, 181)
 C_GREEN = (55, 202, 135)
 
+# Version of the published Draupr Render extension.
+__version__ = "1.2"
+# The standalone viewer (draupr_shell_app.exe) is Windows only. It ships in
+# the release ZIP, not in this extension package.
+DOWNLOAD_URL = "https://github.com/samgreat1402/draupr-render-ingetrazo/releases/latest"
+VIEWER_NOTE = "Draupr Render (draupr_shell_app.exe) is a Windows only viewer."
+
 IMAGE_FILTER = "Images (*.png *.jpg *.jpeg *.tif *.tiff *.bmp *.webp)"
 
 CATEGORY_NAMES = ("Glass", "Metal", "Stone", "Wood", "Fabric", "Paint",
@@ -644,6 +651,96 @@ def online_thumb_path(source, asset_id):
     return folder / "thumbs" / (asset_id + ".png")
 
 
+def emission_folder():
+    return library_folder() / "emission"
+
+
+def normal_to_emission_map(normal_path):
+    """Make an emission map from a normal map.
+
+    The map is grey: flat parts stay dark and slopes glow. The material
+    emission colour tints it. The same normal map gives the same file.
+    """
+    try:
+        source = Path(str(normal_path))
+        info = source.stat()
+    except OSError:
+        return None
+    if not source.is_file():
+        return None
+    key = hashlib.md5(("%s|%s|%s" % (source.as_posix(), info.st_mtime_ns, info.st_size)).encode("utf-8")).hexdigest()[:16]
+    folder = emission_folder()
+    stem = re.sub(r"[^A-Za-z0-9_.-]+", "_", source.stem) or "normal"
+    destination = folder / (key + "_" + stem + "_emission.png")
+    try:
+        if destination.is_file() and destination.stat().st_size > 0:
+            return str(destination)
+    except OSError:
+        pass
+    image = QImage(str(source))
+    if image.isNull():
+        return None
+    if image.width() > 1024 or image.height() > 1024:
+        image = image.scaled(1024, 1024, Qt.KeepAspectRatio, Qt.SmoothTransformation)
+    image = image.convertToFormat(QImage.Format_RGBA8888)
+    width, height = image.width(), image.height()
+    stride = image.bytesPerLine()
+    raw = bytes(image.constBits())
+    try:
+        import numpy as np
+    except ImportError:
+        np = None
+    if np is not None:
+        pixels = np.frombuffer(raw, dtype=np.uint8).reshape(height, stride)[:, :width * 4].reshape(height, width, 4)
+        rgb = pixels[..., :3].astype(np.float32) * (2.0 / 255.0) - 1.0
+        slope = np.sqrt(rgb[..., 0] ** 2 + rgb[..., 1] ** 2)
+        peak = float(slope.max())
+        if peak <= 1e-4:
+            glow = np.zeros((height, width), dtype=np.float32)
+        else:
+            glow = np.clip((slope / peak) ** 0.75, 0.0, 1.0)
+        value = (glow * 255.0 + 0.5).astype(np.uint8)
+        out = np.empty((height, width, 4), dtype=np.uint8)
+        out[..., 0] = value
+        out[..., 1] = value
+        out[..., 2] = value
+        out[..., 3] = 255
+        result = QImage(out.tobytes(), width, height, width * 4, QImage.Format_RGBA8888).copy()
+    else:
+        if width > 512 or height > 512:
+            image = image.scaled(512, 512, Qt.KeepAspectRatio, Qt.SmoothTransformation)
+            width, height = image.width(), image.height()
+            stride = image.bytesPerLine()
+            raw = bytes(image.constBits())
+        slopes = []
+        for y in range(height):
+            row = y * stride
+            for x in range(width):
+                i = row + x * 4
+                nx = raw[i] * (2.0 / 255.0) - 1.0
+                ny = raw[i + 1] * (2.0 / 255.0) - 1.0
+                slopes.append(math.sqrt(nx * nx + ny * ny))
+        peak = max(slopes) if slopes else 0.0
+        out = bytearray(width * height * 4)
+        for index, slope in enumerate(slopes):
+            level = 0 if peak <= 1e-4 else int(round(255.0 * min(1.0, slope / peak) ** 0.75))
+            j = index * 4
+            out[j] = level
+            out[j + 1] = level
+            out[j + 2] = level
+            out[j + 3] = 255
+        result = QImage(bytes(out), width, height, width * 4, QImage.Format_RGBA8888).copy()
+    try:
+        folder.mkdir(parents=True, exist_ok=True)
+        pending = destination.with_suffix(".tmp.png")
+        if not result.save(str(pending), "PNG"):
+            return None
+        pending.replace(destination)
+    except OSError:
+        return None
+    return str(destination)
+
+
 def load_custom_presets():
     path = library_folder() / "custom-presets.json"
     try:
@@ -889,8 +986,8 @@ def material_records(scene):
         if texture_path:
             pbr["texture"] = str(texture_path)
         normal_path = (((material.maps or {}).get("normal") or {}).get("texture") or {}).get("path")
-        if normal_path:
-            pbr["normalTexture"] = str(normal_path)
+        pbr["normalTexture"] = str(normal_path) if normal_path else ""
+        pbr["normalScale"] = float(values.get("bump", 1.0)) if normal_path else 0.0
         if emission:
             pbr["emissionTexture"] = str(emission)
         elif strength > 0.0 and float(values.get("own_light") or 0.0) >= 0.5 and texture_path:
@@ -2139,6 +2236,12 @@ class MaterialStudio(QWidget):
             slot.clicked.connect(lambda k=key: self.choose_map(k))
             self.map_slots[key] = slot
             layout.addWidget(slot)
+        self.normal_emission_button = DButton("AUTO EMISSION FROM NORMAL: OFF", size=8)
+        self.normal_emission_button.setFixedHeight(34)
+        self.normal_emission_button.clicked.connect(self.toggle_normal_emission)
+        layout.addWidget(self.normal_emission_button)
+        self.normal_emission_hint = HintLine("Flat areas stay dark. Slopes and edges glow. The emission colour tints the light.")
+        layout.addWidget(self.normal_emission_hint)
         self._add_slider(layout, "map_roughness", "roughness", "Roughness strength", 0, 100, "percent")
         self._add_slider(layout, "map_bump", "bump", "Bump strength", 0, 100, "percent")
         self.clear_maps_button = DButton("CLEAR ALL TEXTURE MAPS", size=8)
@@ -2802,6 +2905,7 @@ class MaterialStudio(QWidget):
                                       ("normal", "normal"), ("opacity", "opacity"),
                                       ("emission", "emission")):
                     self._set_map_slot(slot_key, self._draft_map_path(draft, key))
+                self._set_normal_emission_button(bool(draft.get("emission_from_normal")))
                 self.save_button.setEnabled(False)
                 self.set_controls_enabled(True)
                 self.project_field.set_value(self.current_name() or "\u2014")
@@ -2814,6 +2918,7 @@ class MaterialStudio(QWidget):
                     self.project_field.set_value("\u2014")
                     self.color_row.set_color((0.8, 0.8, 0.8))
                     self.finish_field.set_value("Automatic (from the name)")
+                    self._set_normal_emission_button(False)
                     self.set_controls_enabled(False)
                     self.save_button.setEnabled(False)
                     return
@@ -2851,6 +2956,8 @@ class MaterialStudio(QWidget):
                 self._set_map_slot("normal", (((maps.get("normal") or {}).get("texture") or {}).get("path")))
                 self._set_map_slot("opacity", (((maps.get("opacity") or {}).get("texture") or {}).get("path")))
                 self._set_map_slot("emission", self._emission_path(material.name))
+                self._set_normal_emission_button(
+                    bool((data.get("emission_from_normal") or {}).get(material.name)))
                 self.save_button.setEnabled(True)
                 self.set_controls_enabled(True)
                 self.project_field.set_value(material.name)
@@ -2987,6 +3094,7 @@ class MaterialStudio(QWidget):
             slider.setEnabled(enabled)
         for slot in self.map_slots.values():
             slot.setEnabled(enabled)
+        self.normal_emission_button.setEnabled(enabled)
         self.clear_maps_button.setEnabled(enabled)
         self.reset_button.setEnabled(enabled)
         if enabled:
@@ -3380,6 +3488,142 @@ class MaterialStudio(QWidget):
         self.refresh()
 
     # ---- maps ---------------------------------------------------------------
+    def _set_normal_emission_button(self, active):
+        self.normal_emission_button.setText(
+            "AUTO EMISSION FROM NORMAL: " + ("ON" if active else "OFF"))
+
+    def _normal_path_for(self, material=None):
+        if self.draft is not None:
+            maps = self.draft.get("maps") or {}
+            return (((maps.get("normal") or {}).get("texture") or {}).get("path"))
+        if material is None:
+            material = self.current_material()
+        if material is None:
+            return None
+        return (((material.maps or {}).get("normal") or {}).get("texture") or {}).get("path")
+
+    def _apply_normal_emission_draft(self):
+        draft = self.draft
+        if draft is None:
+            return False
+        normal = self._normal_path_for()
+        if not normal:
+            return False
+        emission = normal_to_emission_map(normal)
+        if not emission:
+            return False
+        from core.finish import clean as clean_render, effective, resolve
+        draft["emission"] = emission
+        draft["emission_from_normal"] = True
+        tex = draft.get("texture") or {}
+        finish = resolve(draft.get("finish"), draft.get("name"), tex.get("path"), draft.get("opacity"))
+        base = effective(finish, None, draft.get("maps"))
+        render = dict(draft.get("render") or {})
+        if float(render.get("emission", base.get("emission", 0.0)) or 0.0) <= 0.0:
+            render["emission"] = 2.0
+        render["own_light"] = 1.0
+        draft["render"] = clean_render(render)
+        return True
+
+    def _apply_normal_emission_scene(self, material):
+        normal = self._normal_path_for(material)
+        if not normal:
+            return False
+        emission = normal_to_emission_map(normal)
+        if not emission:
+            return False
+        from core.finish import effective
+        from core.history import CompoundCommand, SetMaterialRenderCommand, SetPluginDataCommand
+        data = plugin_state(self.scene)
+        emissions = dict(data.get("emission_textures") or {})
+        emissions[material.name] = emission
+        data["emission_textures"] = emissions
+        flags = dict(data.get("emission_from_normal") or {})
+        flags[material.name] = True
+        data["emission_from_normal"] = flags
+        values = effective(resolved_finish(material), material.render, material.maps)
+        render = dict(material.render or {})
+        if float(render.get("emission", values.get("emission", 0.0)) or 0.0) <= 0.0:
+            render["emission"] = 2.0
+        render["own_light"] = 1.0
+        finish = material.finish if material.finish else resolved_finish(material)
+        self.execute(CompoundCommand([
+            SetPluginDataCommand("draupr", data),
+            SetMaterialRenderCommand(material.name, finish, render),
+        ]))
+        return True
+
+    def toggle_normal_emission(self):
+        if self.draft is not None:
+            draft = self.draft
+            if draft.get("emission_from_normal"):
+                draft["emission_from_normal"] = False
+                emission = draft.get("emission")
+                if emission:
+                    try:
+                        if Path(str(emission)).parent == emission_folder():
+                            draft["emission"] = None
+                    except OSError:
+                        pass
+                self.set_status("Automatic emission from the normal map is off.")
+                self.load_editor()
+                self._refresh_draft_preview(CARD_RES)
+                return
+            if not self._normal_path_for():
+                self.set_status("Assign a normal map first.")
+                self.load_editor()
+                return
+            if self._apply_normal_emission_draft():
+                self.set_status("Made an emission map from the normal map. Flat areas stay dark; slopes glow.")
+            else:
+                self.set_status("Could not make an emission map from the normal map.")
+            self.load_editor()
+            self._refresh_draft_preview(CARD_RES)
+            return
+        material = self.current_material()
+        if material is None:
+            return
+        data = plugin_state(self.scene)
+        flags = dict(data.get("emission_from_normal") or {})
+        if flags.get(material.name):
+            flags.pop(material.name, None)
+            if flags:
+                data["emission_from_normal"] = flags
+            else:
+                data.pop("emission_from_normal", None)
+            emissions = dict(data.get("emission_textures") or {})
+            emission = emissions.get(material.name)
+            if emission:
+                try:
+                    if Path(str(emission)).parent == emission_folder():
+                        emissions.pop(material.name, None)
+                except OSError:
+                    pass
+            if emissions:
+                data["emission_textures"] = emissions
+            else:
+                data.pop("emission_textures", None)
+            try:
+                from core.history import SetPluginDataCommand
+                self.execute(SetPluginDataCommand("draupr", data or None))
+                self.set_status("Automatic emission from the normal map is off.")
+            except Exception as error:
+                self.set_status(f"Emission option failed: {error}")
+            self.refresh()
+            return
+        if not self._normal_path_for(material):
+            self.set_status("Assign a normal map first.")
+            self.load_editor()
+            return
+        try:
+            if self._apply_normal_emission_scene(material):
+                self.set_status("Made an emission map from the normal map. Flat areas stay dark; slopes glow.")
+            else:
+                self.set_status("Could not make an emission map from the normal map.")
+        except Exception as error:
+            self.set_status(f"Emission option failed: {error}")
+        self.refresh()
+
     def _ask_image(self, title):
         path, _ = QFileDialog.getOpenFileName(self, title, "", IMAGE_FILTER)
         return path
@@ -3401,6 +3645,12 @@ class MaterialStudio(QWidget):
                 data = plugin_state(self.scene)
                 emissions = data.setdefault("emission_textures", {})
                 emissions[material.name] = str(Path(path))
+                flags = dict(data.get("emission_from_normal") or {})
+                flags.pop(material.name, None)
+                if flags:
+                    data["emission_from_normal"] = flags
+                else:
+                    data.pop("emission_from_normal", None)
                 finish = material.finish if material.finish else resolved_finish(material)
                 render = dict(material.render or {})
                 if float(render.get("emission", 0.0)) <= 0.0:
@@ -3425,6 +3675,12 @@ class MaterialStudio(QWidget):
             return
         try:
             self._set_scene_map(material, key, path)
+            if key == "normal":
+                data = plugin_state(self.scene)
+                if (data.get("emission_from_normal") or {}).get(material.name):
+                    fresh = self.current_material()
+                    if fresh is not None:
+                        self._apply_normal_emission_scene(fresh)
             self.set_status("")
         except Exception as error:
             self.set_status(f"Map change failed: {error}")
@@ -3473,6 +3729,7 @@ class MaterialStudio(QWidget):
             if not path:
                 return
             self.draft["emission"] = str(Path(path))
+            self.draft["emission_from_normal"] = False
             from core.finish import clean, effective, resolve
             tex = self.draft.get("texture") or {}
             finish = resolve(self.draft.get("finish"), self.draft.get("name"),
@@ -3510,6 +3767,8 @@ class MaterialStudio(QWidget):
             elif key == "opacity":
                 maps["opacity"] = entry("opacity", path, flip=False)
             self.draft["maps"] = clean(maps)
+            if key == "normal" and self.draft.get("emission_from_normal"):
+                self._apply_normal_emission_draft()
         self._set_map_slot(key, self._draft_map_path(self.draft, key))
         self.load_editor()
 
@@ -3518,6 +3777,7 @@ class MaterialStudio(QWidget):
             self.draft["texture"] = None
             self.draft["maps"] = None
             self.draft["emission"] = None
+            self.draft["emission_from_normal"] = False
             self.load_editor()
             return
         material = self.current_material()
@@ -3532,6 +3792,12 @@ class MaterialStudio(QWidget):
                 data["emission_textures"] = emissions
             else:
                 data.pop("emission_textures", None)
+            flags = data.get("emission_from_normal") or {}
+            flags.pop(material.name, None)
+            if flags:
+                data["emission_from_normal"] = flags
+            else:
+                data.pop("emission_from_normal", None)
             mapping = data.get("mapping") or {}
             mapping.pop(material.name, None)
             if mapping:
@@ -3801,6 +4067,8 @@ class MaterialStudio(QWidget):
             from core.materials import Material
             from core import material_maps
             draft = self.draft
+            if draft.get("emission_from_normal"):
+                self._apply_normal_emission_draft()
             color = draft.get("color")
             color = tuple(float(c) for c in color[:3]) if color is not None else None
             texture = deepcopy(draft.get("texture"))
@@ -3840,6 +4108,15 @@ class MaterialStudio(QWidget):
                 data["emission_textures"] = emissions
             else:
                 data.pop("emission_textures", None)
+            flags = dict(data.get("emission_from_normal") or {})
+            if draft.get("emission_from_normal"):
+                flags[name] = True
+            else:
+                flags.pop(name, None)
+            if flags:
+                data["emission_from_normal"] = flags
+            else:
+                data.pop("emission_from_normal", None)
             colors = dict(data.get("emission_colors") or {})
             if draft.get("emission_color"):
                 colors[name] = [float(c) for c in draft["emission_color"][:3]]
@@ -4333,6 +4610,9 @@ class MaterialStudio(QWidget):
             session.deleteLater()
         install = Path(os.environ.get("LOCALAPPDATA", "")) / "Programs" / "DrauprRenderer"
         executable = Path(os.environ.get("DRAUPR_STANDALONE", str(install / "draupr_shell_app.exe")))
+        if not executable.is_file():
+            self.set_status(VIEWER_NOTE + " Download it here: " + DOWNLOAD_URL)
+            return
         try:
             self.standalone = StandaloneSession(self.app, self.app.viewport, executable, self.status)
         except (OSError, RuntimeError, ValueError) as error:
