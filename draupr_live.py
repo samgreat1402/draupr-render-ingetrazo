@@ -52,7 +52,7 @@ C_AMBER_BRIGHT = (255, 229, 181)
 C_GREEN = (55, 202, 135)
 
 # Version of the published Draupr Render extension.
-__version__ = "1.2"
+__version__ = "1.3"
 # The standalone viewer (draupr_shell_app.exe) is Windows only. It ships in
 # the release ZIP, not in this extension package.
 DOWNLOAD_URL = "https://github.com/samgreat1402/draupr-render-ingetrazo/releases/latest"

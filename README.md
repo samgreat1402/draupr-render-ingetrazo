@@ -11,9 +11,9 @@ Draupr Render adds the **Material Studio** panel and the **Draupr Render** stand
 
 The viewer is not part of this Python package and is not in the IngeTrazo catalog. Get it from the release page:
 
-- Release: [v1.2](https://github.com/samgreat1402/draupr-render-ingetrazo/releases/tag/v1.2)
-- Direct download: [Draupr_Render-1.2-win64.zip](https://github.com/samgreat1402/draupr-render-ingetrazo/releases/download/v1.2/Draupr_Render-1.2-win64.zip)
-- Author: samgreat1402 ([github.com/samgreat1402](https://github.com/samgreat1402))
+- Release: [v1.3](https://github.com/samgreat1402/draupr-render-ingetrazo/releases/tag/v1.3)
+- Direct download: [Draupr_Render-1.3-win64.zip](https://github.com/samgreat1402/draupr-render-ingetrazo/releases/download/v1.3/Draupr_Render-1.3-win64.zip)
+- Author: Sam Moradi ([github.com/samgreat1402](https://github.com/samgreat1402))
 - Licence: MIT (viewer, installer and plugin). Bundled third-party components keep their own licences (OpenImageDenoise, TBB); see `licenses/` in the ZIP.
 - Platform: Windows 64-bit only.
 
@@ -29,7 +29,7 @@ Manual install (when the manager is not available): copy the whole `draupr_rende
 
 ### 2. Draupr Render viewer (Windows)
 
-1. Download `Draupr_Render-1.2-win64.zip` from the [v1.2 release](https://github.com/samgreat1402/draupr-render-ingetrazo/releases/tag/v1.2).
+1. Download `Draupr_Render-1.3-win64.zip` from the [v1.3 release](https://github.com/samgreat1402/draupr-render-ingetrazo/releases/tag/v1.3).
 2. Extract the whole ZIP folder.
 3. Run `Install Draupr Render.bat`.
 
@@ -72,7 +72,7 @@ MIT. See `LICENSE`.
 
 - **Material Studio (dentro do IngeTrazo):** edita acabamentos, mapas e mapeamento; procura materiais Poly Haven e AmbientCG; pinta-os nas faces selecionadas.
 - **Visualizador Draupr Render:** janela autónoma que mostra a mesma cena, câmara, luzes e materiais. **É só para Windows (64 bits).**
-- **Download do visualizador:** [Draupr_Render-1.2-win64.zip](https://github.com/samgreat1402/draupr-render-ingetrazo/releases/download/v1.2/Draupr_Render-1.2-win64.zip) na página de releases. Autor: samgreat1402. Licença: MIT (visualizador, instalador e plugin). Componentes de terceiros (OpenImageDenoise, TBB) mantêm as suas licenças.
+- **Download do visualizador:** [Draupr_Render-1.3-win64.zip](https://github.com/samgreat1402/draupr-render-ingetrazo/releases/download/v1.3/Draupr_Render-1.3-win64.zip) na página de releases. Autor: samgreat1402. Licença: MIT (visualizador, instalador e plugin). Componentes de terceiros (OpenImageDenoise, TBB) mantêm as suas licenças.
 - **Instalação do painel:** IngeTrazo ▸ Extensões ▸ Gerir extensões… ▸ Draupr Render ▸ Instalar. Instalação manual: copia a pasta `draupr_render` para `%APPDATA%\IngeTrazo\plugins\` e reinicia o IngeTrazo (não copies `draupr_live.py` à mão).
 - **Instalação do visualizador:** descarrega o ZIP, extrai tudo e executa `Install Draupr Render.bat`. Instala o visualizador em `%LOCALAPPDATA%\Programs\DrauprRenderer` e o painel em `%APPDATA%\IngeTrazo\plugins\`.
 - **Licença:** MIT. Ver `LICENSE`.
