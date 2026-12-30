@@ -25,10 +25,10 @@ from pathlib import Path
 
 from PySide6.QtCore import (QEvent, QPoint, QProcess, QRect, QRectF, QSize, QStandardPaths,
                             QTemporaryDir, QTimer, QUrl, Qt, Signal)
-from PySide6.QtGui import (QBrush, QColor, QFont, QFontMetrics, QImage, QPainter,
-                           QPainterPath, QPen)
+from PySide6.QtGui import (QBrush, QColor, QDesktopServices, QFont, QFontMetrics, QImage,
+                           QPainter, QPainterPath, QPen)
 from PySide6.QtNetwork import QNetworkAccessManager, QNetworkReply, QNetworkRequest
-from PySide6.QtWidgets import (QColorDialog, QFileDialog, QHBoxLayout, QInputDialog,
+from PySide6.QtWidgets import (QColorDialog, QDialog, QFileDialog, QHBoxLayout, QInputDialog,
                                QLabel, QLineEdit, QMessageBox, QPushButton, QScrollArea,
                                QSizePolicy, QStackedWidget, QVBoxLayout, QWidget)
 
@@ -52,11 +52,67 @@ C_AMBER_BRIGHT = (255, 229, 181)
 C_GREEN = (55, 202, 135)
 
 # Version of the published Draupr Render extension.
-__version__ = "1.3"
+__version__ = "1.4"
 # The standalone viewer (draupr_shell_app.exe) is Windows only. It ships in
 # the release ZIP, not in this extension package.
 DOWNLOAD_URL = "https://github.com/samgreat1402/draupr-render-ingetrazo/releases/latest"
 VIEWER_NOTE = "Draupr Render (draupr_shell_app.exe) is a Windows only viewer."
+
+
+def show_viewer_download_popup(parent=None):
+    """Show the full viewer note with a clickable download link."""
+    dialog = QDialog(parent)
+    dialog.setWindowTitle("Draupr Render viewer")
+    dialog.setFixedWidth(430)
+    dialog.setStyleSheet("""
+        QDialog { background: #0b0f16; }
+        QLabel { color: #f2f5fa; font-family: 'Segoe UI'; font-size: 12px; }
+        QLabel#title { font-size: 14px; font-weight: 600; }
+        QLabel#note { color: #c0c9d6; }
+        QLabel#link { color: #ff9900; font-weight: 600; }
+        QPushButton#primary { background: #ff9900; color: #1a1202; border: none;
+                              border-radius: 8px; padding: 10px 14px;
+                              font-family: 'Segoe UI'; font-weight: 600; font-size: 12px; }
+        QPushButton#primary:hover { background: #ffaa1a; }
+        QPushButton#ghost { background: #161c27; color: #f2f5fa; border: 1px solid #2a3443;
+                            border-radius: 8px; padding: 10px 14px;
+                            font-family: 'Segoe UI'; font-weight: 600; font-size: 12px; }
+        QPushButton#ghost:hover { background: #1d2533; }
+    """)
+    layout = QVBoxLayout(dialog)
+    layout.setContentsMargins(18, 16, 18, 16)
+    layout.setSpacing(10)
+    title = QLabel("Draupr Render viewer is not installed")
+    title.setObjectName("title")
+    layout.addWidget(title)
+    note = QLabel(VIEWER_NOTE + " It is not installed on this computer. "
+                  "Download the Windows ZIP, extract it, then run Install Draupr Render.bat.")
+    note.setObjectName("note")
+    note.setWordWrap(True)
+    layout.addWidget(note)
+    link = QLabel('<a href="' + DOWNLOAD_URL + '" style="color:#ff9900;">'
+                  + DOWNLOAD_URL + '</a>')
+    link.setObjectName("link")
+    link.setWordWrap(True)
+    link.setTextFormat(Qt.RichText)
+    link.setTextInteractionFlags(Qt.TextBrowserInteraction)
+    link.setOpenExternalLinks(True)
+    link.setCursor(Qt.PointingHandCursor)
+    layout.addWidget(link)
+    row = QHBoxLayout()
+    row.setSpacing(8)
+    download = QPushButton("Download viewer")
+    download.setObjectName("primary")
+    download.setCursor(Qt.PointingHandCursor)
+    download.clicked.connect(lambda: QDesktopServices.openUrl(QUrl(DOWNLOAD_URL)))
+    row.addWidget(download)
+    close = QPushButton("Close")
+    close.setObjectName("ghost")
+    close.setCursor(Qt.PointingHandCursor)
+    close.clicked.connect(dialog.close)
+    row.addWidget(close)
+    layout.addLayout(row)
+    dialog.exec()
 
 IMAGE_FILTER = "Images (*.png *.jpg *.jpeg *.tif *.tiff *.bmp *.webp)"
 
@@ -4611,7 +4667,8 @@ class MaterialStudio(QWidget):
         install = Path(os.environ.get("LOCALAPPDATA", "")) / "Programs" / "DrauprRenderer"
         executable = Path(os.environ.get("DRAUPR_STANDALONE", str(install / "draupr_shell_app.exe")))
         if not executable.is_file():
-            self.set_status(VIEWER_NOTE + " Download it here: " + DOWNLOAD_URL)
+            self.set_status("Draupr Render viewer is not installed.")
+            show_viewer_download_popup(self.window())
             return
         try:
             self.standalone = StandaloneSession(self.app, self.app.viewport, executable, self.status)
